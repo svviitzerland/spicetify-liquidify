@@ -1,0 +1,23 @@
+{
+  "name": "Liquidify",
+  "description": "Liquid glass for Spotify: refracting panels, colour from the artwork, and Apple Music style lyrics.",
+  "preview": "preview.png",
+  "readme": "README.md",
+  "usercss": "user.css",
+  "schemes": "color.ini",
+  "include": [
+    "https://svviitzerland.github.io/spicetify-liquidify/theme.js"
+  ],
+  "authors": [
+    {
+      "name": "svviitzerland",
+      "url": "https://github.com/svviitzerland"
+    }
+  ],
+  "tags": [
+    "liquid-glass",
+    "apple-music",
+    "lyrics",
+    "dark"
+  ]
+}

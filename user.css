@@ -1,0 +1,1057 @@
+/*
+ * Liquidify for Spicetify
+ * Liquid glass, with colour from the artwork and lyrics in the style of Apple Music.
+ * Based on the look of Mystify, https://github.com/Angelydapeely56/Mystify (MIT).
+ */
+
+:root {
+  /* Tune these. */
+  --my-accent: #fff;                       /* neutral: the colour comes from the artwork */
+  --my-backdrop-blur: 70px;
+  --my-backdrop-brightness: 0.5;
+  --my-glass: rgba(30, 30, 32, 0.34);        /* panel tint: higher = less see-through */
+  --my-glass-player: rgba(24, 24, 26, 0.4);
+  --my-panel-radius: 30px;
+  --my-player-radius: 42px;
+  --my-cover-radius: 8px;
+
+  --my-fill: rgba(255, 255, 255, 0.09);
+  --my-fill-hover: rgba(255, 255, 255, 0.15);
+  --my-fill-active: rgba(255, 255, 255, 0.17);
+  --my-font: "Inter", "Inter Variable", -apple-system, "SF Pro Text", "Segoe UI", system-ui;
+  --my-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 28%, rgba(255, 255, 255, 0.07) 68%, rgba(255, 255, 255, 0.38));
+  --my-tiles-top: 44px;                     /* room for the macOS window controls */
+  --my-sidebar-head: calc(var(--my-tiles-top) + 54px);
+}
+
+body,
+.encore-dark-theme,
+.encore-layout-themes {
+  --encore-body-font-stack: var(--my-font) !important;
+  --encore-title-font-stack: var(--my-font) !important;
+  --encore-variable-font-stack: var(--my-font) !important;
+  --font-family: var(--my-font) !important;
+}
+
+/* ---------- Backdrop ---------- */
+
+#my-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #2a2a2d, #1b1b1d 55%, #101012);
+}
+
+#my-backdrop > div {
+  position: absolute;
+  inset: calc(var(--my-backdrop-blur) * -1.5);
+  background-size: 100% 100%;
+  filter: blur(var(--my-backdrop-blur)) saturate(1.5) brightness(calc(var(--my-backdrop-brightness) * var(--my-dim, 1)));
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+#my-backdrop > div.on { opacity: 1; }
+
+#my-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 12, 14, 0.34), rgba(12, 12, 14, 0.1) 35%, rgba(12, 12, 14, 0.42));
+}
+
+/* ---------- Glass material ---------- */
+
+.Root__nav-bar::before,
+.Root__now-playing-bar::before,
+.Root__right-sidebar::before,
+.main-globalNav-searchInputWrapper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--my-glass);
+  -webkit-backdrop-filter: var(--my-lens, blur(18px) saturate(1.45));
+  backdrop-filter: var(--my-lens, blur(18px) saturate(1.45));
+  box-shadow:
+    inset 0 -14px 24px -16px rgba(255, 255, 255, 0.2),
+    inset 0 10px 22px -16px rgba(255, 255, 255, 0.14),
+    0 12px 34px rgba(0, 0, 0, 0.26);
+  pointer-events: none;
+}
+
+/* The rim that catches the light. */
+.Root__nav-bar::after,
+.Root__now-playing-bar::after,
+.Root__right-sidebar::after,
+.main-globalNav-searchInputWrapper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1.25px;
+  border-radius: inherit;
+  background: var(--my-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ---------- Layout ---------- */
+
+.Root__top-container {
+  --panel-gap: 10px;
+  padding-top: 0 !important;
+  background: #101012 !important;
+  isolation: isolate;
+}
+
+.Root__top-container > *:not(#my-backdrop) { z-index: 1; }
+
+/* Its sections become grid items, so they can sit in the sidebar or above the page. */
+.Root__globalNav,
+.main-globalNav-historyButtonsContainer,
+.main-globalNav-historyButtonsWrapper,
+.main-topBar-topbarContentRight,
+.main-globalNav-contentRight { display: contents !important; }
+
+.main-globalNav-historyButtonsWrapper > *:first-child:not(.main-globalNav-historyButtons) { display: none; }
+
+.main-globalNav-historyButtons,
+.custom-navlinks-scrollable_container,
+.main-globalNav-searchSection,
+.main-actionButtons,
+.main-globalNav-contentRight [data-testid="user-widget-link"] {
+  position: relative !important;
+  inset: auto !important;
+  grid-row: global-nav;
+  align-self: center;
+  z-index: 6 !important;
+  -webkit-app-region: no-drag;
+}
+
+/* Back and forward act on the page, so they sit at its top left corner. */
+.main-globalNav-historyButtons {
+  grid-column: main-view;
+  justify-self: start;
+  width: auto !important;
+  margin: 0 0 0 4px !important;
+}
+
+/* Bell, friends and profile: one capsule in the window's right corner. */
+.main-globalNav-historyButtons,
+.main-actionButtons {
+  display: flex !important;
+  align-items: center;
+  gap: 2px !important;
+  padding: 4px !important;
+  border-radius: 999px;
+  background: var(--my-fill);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.main-actionButtons {
+  grid-column: main-view / right-sidebar;
+  justify-self: end;
+  margin: 0 4px 0 0 !important;
+  padding-inline-end: 42px !important; /* the profile picture lies here */
+}
+.main-globalNav-contentRight [data-testid="user-widget-link"] {
+  grid-column: main-view / right-sidebar;
+  justify-self: end;
+  z-index: 7 !important;
+  display: grid !important;
+  place-items: center;
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 8px 0 0 !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+}
+[data-testid="user-widget-link"] figure,
+[data-testid="user-widget-link"] figure :is(div, img) { width: 30px !important; height: 30px !important; }
+[data-testid="user-widget-link"] figure { padding: 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; }
+
+.custom-navlinks-scrollable_container {
+  grid-column: main-view;
+  justify-self: start;
+  margin-inline-start: 92px;
+  max-width: 150px;
+}
+
+.main-globalNav-searchSection {
+  grid-column: main-view;
+  width: 100%;
+  z-index: 5 !important;
+  pointer-events: none;
+}
+
+.main-globalNav-searchSection > * { pointer-events: auto; }
+
+[data-right-sidebar-hidden="true"] .main-globalNav-searchSection,
+[data-right-sidebar-hidden="true"]:is(.Root__top-container) .main-globalNav-searchSection {
+  grid-column: main-view / right-sidebar;
+}
+
+.Root__globalNav .custom-navlinks-scrollable_container button { background: var(--my-fill) !important; }
+
+.Root__nav-bar {
+  grid-area: global-nav / left-sidebar / now-playing-bar / left-sidebar !important;
+  background: transparent !important;
+  border-radius: var(--my-panel-radius) !important;
+  z-index: 4 !important;
+}
+
+.Root__main-view {
+  grid-area: main-view / main-view / now-playing-bar / main-view !important;
+  background: transparent !important;
+  border-radius: 18px !important;
+}
+
+[data-right-sidebar-hidden="true"] .Root__main-view { grid-column: main-view / right-sidebar !important; }
+
+.Root__right-sidebar {
+  border-radius: var(--my-panel-radius);
+  z-index: 4 !important;
+}
+
+.Root__right-sidebar:not(:has(aside))::before,
+.Root__right-sidebar:not(:has(aside))::after { display: none; }
+
+.Root__now-playing-bar {
+  grid-area: now-playing-bar / main-view / now-playing-bar / right-sidebar !important;
+  position: relative;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: var(--my-player-radius);
+  background: transparent !important;
+  z-index: 6 !important;
+}
+
+.Root__now-playing-bar::before { background: var(--my-glass-player); }
+
+/* Let the last rows scroll clear of the floating player. */
+.main-view-container__scroll-node-child { padding-bottom: 104px; }
+.Root__main-view .os-scrollbar-vertical { bottom: 96px !important; }
+
+/* ---------- Transparent surfaces ---------- */
+
+/* Pages paint themselves with these; clearing them here covers every page. */
+.Root__main-view,
+.Root__right-sidebar {
+  --background-base: transparent;
+  --background-elevated-base: rgba(255, 255, 255, 0.08);
+  --background-elevated-highlight: rgba(255, 255, 255, 0.14);
+}
+:is(.Root__main-view, .Root__right-sidebar) [class*="tag"] { --background-base: #1c1c1e; } /* glyphs cut out of a badge */
+.Root__main-view :is(select, option) { color: var(--spice-text); }
+.Root__main-view option { background: #1c1c1e; }
+.Root__main-view select { border-radius: 12px !important; }
+.Root__main-view [style*="--lyrics-color-background"] { --lyrics-color-background: transparent !important; }
+
+.main-yourLibraryX-library,
+.main-yourLibraryX-libraryContainer,
+.main-yourLibraryX-header,
+.Root__right-sidebar-peek,
+.Root__right-sidebar aside,
+.Root__right-sidebar aside::before,
+.main-nowPlayingView-container,
+.main-home-content,
+.main-actionBarBackground-background { background: transparent !important; box-shadow: none !important; }
+
+.Root__right-sidebar-peek,
+.Root__right-sidebar-overlayWrapper,
+.Root__right-sidebar aside { border-radius: var(--my-panel-radius) !important; }
+
+.LayoutResizer__resize-bar { margin-block: 30px; height: calc(100% - 60px) !important; }
+
+/* Colour wash behind page headers: melts into the backdrop instead of ending in a hard line. */
+.main-entityHeader-backgroundColor {
+  opacity: 0.55 !important;
+  -webkit-mask-image: linear-gradient(#000 25%, transparent);
+  mask-image: linear-gradient(#000 25%, transparent);
+}
+
+/* Artist pages lay their colour behind the whole page. */
+.before-scroll-node > div[style*="background-color"] { background-color: transparent !important; }
+
+/* Playlist and album pages. */
+.playlist-playlist-playlistContent { background: transparent !important; }
+.playlist-playlist-playlistContent > div:first-child,
+.playlist-playlist-mixingBackground { opacity: 0.55; }
+
+/* Sticky filter chips on the search page. */
+.WQqBmT4BARiJmNZ_WLVl {
+  background: rgba(18, 18, 20, 0.35) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border-radius: 24px;
+}
+
+/* Home: chips sit straight on the backdrop. */
+div:has(> [data-testid="home-page"]) > div:first-child { background: none !important; }
+div:has(> [data-testid="home-page"]) > div:has([class*="legacy-chip"]) > div:first-child {
+  background: rgba(18, 18, 20, 0.35) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border-radius: 24px;
+}
+
+div:has(> [data-testid="home-page"]) > div:has([class*="legacy-chip"]) > div:first-child::after { background: none !important; }
+
+.main-topBar-background {
+  background: rgba(18, 18, 20, 0.4) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+.main-topBar-overlay { background: none !important; }
+
+/* ---------- Search ---------- */
+
+.main-globalNav-searchContainer { width: min(560px, calc(100% - 330px)) !important; min-width: 220px; }
+.main-globalNav-searchContainer > [aria-label="Home"],
+.main-globalNav-searchContainer > button:first-child { display: none !important; } /* Home is a sidebar tile */
+.main-globalNav-searchInputSection { width: 100%; padding-inline: 0 !important; }
+.main-globalNav-searchInputContainer { width: 100%; max-width: none !important; }
+
+/* One pane of glass: the input itself paints nothing. */
+.main-globalNav-searchInputWrapper {
+  position: relative;
+  isolation: isolate;
+  height: 48px;
+  border-radius: 24px;
+  transition: box-shadow 0.25s ease;
+}
+.main-globalNav-searchInputWrapper::before {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 12px rgba(255, 255, 255, 0.06), 0 6px 20px rgba(0, 0, 0, 0.16);
+  transition: background-color 0.25s ease;
+}
+.main-globalNav-searchInputWrapper:hover::before { background: rgba(255, 255, 255, 0.14); }
+.main-globalNav-searchInputWrapper:focus-within::before { background: rgba(255, 255, 255, 0.17); }
+.main-globalNav-searchInputWrapper:focus-within { box-shadow: 0 0 0 4px color-mix(in srgb, var(--my-accent) 14%, transparent); }
+
+.main-globalNav-searchInputWrapper input,
+.main-globalNav-searchInputWrapper input:is(:hover, :focus, :active) {
+  height: 48px !important;
+  min-height: 0 !important;
+  padding-inline: 48px 104px !important;
+  border: 0 !important;
+  border-radius: 24px !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 15px !important;
+  caret-color: var(--my-accent);
+}
+
+.main-globalNav-searchInputContainer > [class*="form-input-icon__icon"] { z-index: 4; }
+.main-globalNav-searchInputContainer > [class*="__icon--leading"] svg { width: 19px !important; height: 19px !important; }
+.main-globalNav-searchInputContainer > [class*="__icon--trailing"] { inset-inline-end: 7px !important; display: flex; align-items: center; gap: 4px; }
+
+/* Browse: a round button instead of a divider and a bare icon. */
+.main-globalNav-browseButtonWrapper { height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+.main-globalNav-browseButtonWrapper::before { display: none !important; }
+.main-globalNav-searchInputContainer > [class*="__icon--trailing"] button {
+  align-items: center;
+  justify-content: center;
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+}
+.main-globalNav-searchInputContainer > [class*="__icon--trailing"] button svg { width: 18px !important; height: 18px !important; }
+.main-globalNav-browseButtonWrapper button { background: rgba(255, 255, 255, 0.1) !important; }
+.main-globalNav-searchInputContainer > [class*="__icon--trailing"] button:hover { background: rgba(255, 255, 255, 0.2) !important; }
+
+/* Placeholder on the left, shortcut hint on the right. */
+.main-globalNav-searchInputTextWrapper {
+  height: 48px !important;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding-inline-end: 50px !important;
+}
+.main-globalNav-searchInputTextWrapper > .main-globalNav-searchInputText { font-size: 15px !important; }
+.main-globalNav-searchInputTextWrapper > .main-globalNav-searchInputText + span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  margin-inline-start: auto;
+  background: none !important;
+}
+.main-globalNav-searchInputTextWrapper kbd {
+  min-width: 22px;
+  margin: 0 !important;
+  padding: 2px 5px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  box-shadow: none !important;
+  color: var(--spice-subtext) !important;
+  font: 500 11.5px/18px var(--my-font) !important;
+  text-align: center;
+}
+
+/* Recent searches and suggestions. */
+.main-globalNav-searchInputWrapper .main-actionBar-ActionBarContainer {
+  margin-top: 6px;
+  border-radius: 24px !important;
+  background: rgba(36, 36, 38, 0.7) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 20px 50px rgba(0, 0, 0, 0.42) !important;
+  transform-origin: top center;
+  animation: my-menu-in 0.3s var(--my-spring);
+}
+.main-globalNav-searchInputWrapper .main-actionBar-ActionBarContainer [class*="legacy-box--interactive"],
+.main-globalNav-searchInputWrapper .main-actionBar-ActionBarContainer [class*="legacy-box--interactive"]::after { border-radius: 16px !important; }
+.main-globalNav-searchInputWrapper .main-actionBar-ActionBarContainer [class*="legacy-box--interactive"]:hover::after { background: var(--my-fill) !important; }
+.main-globalNav-searchInputWrapper .main-actionBar-ActionBarContainer kbd { background: var(--my-fill) !important; border: 0 !important; border-radius: 6px !important; }
+
+/* ---------- Sidebar ---------- */
+
+.Root__nav-bar > nav { padding-top: var(--my-sidebar-head); min-height: 0; height: 100%; box-sizing: border-box; }
+.main-yourLibraryX-header [aria-label="Create"] { background: var(--my-fill) !important; }
+.main-yourLibraryX-libraryItemContainer { border-radius: 0 0 var(--my-panel-radius) var(--my-panel-radius); overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+
+#my-tiles {
+  position: absolute;
+  top: var(--my-tiles-top);
+  inset-inline: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+#my-tiles button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 7px 4px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--spice-subtext);
+  font: 500 12px/1.3 var(--my-font);
+  cursor: pointer;
+  transition: background-color 0.18s, color 0.18s, transform 0.18s;
+}
+#my-tiles button:hover { background: var(--my-fill); color: var(--spice-text); }
+#my-tiles button:active { transform: scale(0.96); }
+#my-tiles button:focus-visible { outline: 2px solid var(--my-accent); }
+#my-tiles button[aria-current="page"] { background: var(--my-fill-active); color: var(--spice-text); }
+#my-tiles svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#my-tiles button[aria-current="page"] svg { fill: currentColor; }
+#my-tiles span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* No window controls to clear in full screen or on other systems. */
+html:is(.fullscreen, :not(.spotify__os--is-macos)) { --my-tiles-top: 12px; }
+
+/* One left and one right edge for everything in the sidebar. */
+html:not(.my-rail) .main-yourLibraryX-header { padding: 14px 16px 10px !important; }
+html:not(.my-rail) .main-yourLibraryX-header h1 { margin-inline-start: 8px !important; }
+html:not(.my-rail) .main-yourLibraryX-rootListHeader .x-filterBox-filterInputContainer { margin-inline-start: -8px; }
+html:not(.my-rail) .main-yourLibraryX-rootListHeader > * { padding-inline-end: 0 !important; }
+
+.my-rail { --my-sidebar-head: calc(var(--my-tiles-top) + 142px); }
+.my-rail #my-tiles { flex-direction: column; inset-inline: 10px; }
+.my-rail #my-tiles span { display: none; }
+.my-rail #my-tiles button { flex: none; height: 42px; align-content: center; }
+
+/* ---------- Chips, cards, covers ---------- */
+
+[class*="legacy-chip__inner"] { border-radius: 999px !important; font-weight: 600 !important; }
+[class*="legacy-chip__inner"]:not([class*="--selected"]) { background: var(--my-fill) !important; color: var(--spice-text) !important; }
+[class*="legacy-chip__inner"]:not([class*="--selected"]):hover { background: var(--my-fill-hover) !important; }
+[class*="legacy-chip__inner--selected"] { background: #fff !important; color: #000 !important; }
+
+.view-homeShortcutsGrid-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: 62px !important; grid-template-rows: none !important; gap: 9px 14px !important; }
+.view-homeShortcutsGrid-shortcut {
+  height: 62px !important;
+  border-radius: 13px !important;
+  background: var(--my-fill) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035);
+  transition: background-color 0.18s;
+}
+.view-homeShortcutsGrid-shortcut:hover { background: var(--my-fill-hover) !important; }
+.view-homeShortcutsGrid-draggable { height: 100% !important; }
+.view-homeShortcutsGrid-imageHolder { padding: 4px; }
+.view-homeShortcutsGrid-imageContainer,
+.view-homeShortcutsGrid-imageWrapper,
+.view-homeShortcutsGrid-image { width: 54px !important; height: 54px !important; border-radius: 10px !important; }
+.view-homeShortcutsGrid-main { height: 100% !important; }
+.view-homeShortcutsGrid-name { font-size: 14.5px !important; }
+
+.main-card-cardContainer,
+.main-card-cardContainer::after { border-radius: 16px !important; }
+.main-card-cardContainer:hover::after,
+.main-card-cardContainer:focus-within::after { background: var(--my-fill) !important; }
+.main-cardImage-image,
+.main-cardImage-imageWrapper:not(.main-cardImage-circular),
+.main-entityHeader-image,
+.main-nowPlayingWidget-coverArt img,
+.cover-art,
+.cover-art-image { border-radius: var(--my-cover-radius) !important; }
+.main-cardImage-circular, .main-cardImage-circular img { border-radius: 50% !important; }
+
+.main-trackList-trackListRow { border-radius: 10px !important; }
+.main-trackList-trackListHeaderStuck .main-trackList-trackListHeaderRow { background: rgba(30, 30, 32, 0.75) !important; }
+
+/* ---------- Player ---------- */
+
+.main-nowPlayingBar-container { background: transparent !important; min-width: 0 !important; }
+.main-nowPlayingBar-nowPlayingBar { height: 82px !important; padding-inline: 14px 22px; box-sizing: border-box; }
+.main-nowPlayingBar-left { padding-inline-start: 0 !important; }
+.main-nowPlayingWidget-coverArtButton,
+.main-nowPlayingWidget-coverArtContainer img { border-radius: 14px !important; }
+.main-nowPlayingWidget-coverArtContainer { margin-inline-start: 4px; }
+
+/* Progress and volume: white track with the capsule thumb. */
+.playback-progressbar { --fg-color: #fff !important; --bg-color: rgba(255, 255, 255, 0.2) !important; --is-active-fg-color: #fff !important; }
+
+/* Bright controls are plain white. */
+[data-testid="control-button-playpause"] > span,
+.encore-bright-accent-set { background: #fff !important; color: #000 !important; }
+
+/* Shelf edges: no dark box over the backdrop. */
+.Root__main-view .search-searchCategory-contentArea::before,
+.Root__main-view .search-searchCategory-contentArea::after { background: none !important; }
+
+.playback-progressbar .progress-bar__slider {
+  display: flex !important;
+  width: 20px;
+  height: 12px;
+  margin-inline-start: -10px;
+  border-radius: 999px;
+  background: #fff;
+}
+
+
+/* Skip buttons as double arrows. */
+:is([data-testid="control-button-skip-back"], [data-testid="control-button-skip-forward"]) svg { display: none; }
+:is([data-testid="control-button-skip-back"], [data-testid="control-button-skip-forward"]) [class*="button__icon-wrapper"]::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: -2px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath stroke='%23000' stroke-width='1.6' stroke-linejoin='round' d='M3 5.6 9.2 10 3 14.4zM10.8 5.6 17 10l-6.2 4.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath stroke='%23000' stroke-width='1.6' stroke-linejoin='round' d='M3 5.6 9.2 10 3 14.4zM10.8 5.6 17 10l-6.2 4.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+[data-testid="control-button-skip-back"] [class*="button__icon-wrapper"]::before { transform: scaleX(-1); }
+
+/* ---------- Menus and dialogs ---------- */
+
+.main-contextMenu-menu,
+[data-testid="context-menu"] > ul,
+div[class^="e-"][class*="-menu "].encore-layout-themes,
+.main-userWidget-dropDownMenu {
+  background: rgba(40, 40, 42, 0.66) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(1.6);
+  backdrop-filter: blur(26px) saturate(1.6);
+  border-radius: 18px !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 18px 48px rgba(0, 0, 0, 0.45) !important;
+}
+.main-contextMenu-menuItemButton { border-radius: 11px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  #my-backdrop > div, #my-tiles button { transition: none; }
+}
+
+.volume-bar__slider-container { margin-inline-start: 12px; }
+
+/* ---------- Icon buttons: one round shape everywhere ---------- */
+
+.main-actionButtons button,
+.Root__right-sidebar [data-testid="PanelHeader_CloseButton"] button,
+.main-nowPlayingView-headerContainer button[class*="icon-only"],
+.main-yourLibraryX-header button[class*="icon-only"] {
+  display: inline-grid !important;
+  place-items: center;
+  flex: none;
+  border-radius: 50% !important;
+  color: var(--spice-text) !important;
+}
+.main-globalNav-historyButtons button { border-radius: 50% !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; display: inline-grid !important; place-items: center; }
+:is(.main-actionButtons, .main-globalNav-historyButtons) button { width: 34px !important; height: 34px !important; margin: 0 !important; }
+:is(.main-actionButtons, .main-globalNav-historyButtons) button:hover:not(:disabled) { background: var(--my-fill-hover) !important; }
+
+.Root__right-sidebar [data-testid="PanelHeader_CloseButton"] button,
+.main-nowPlayingView-headerContainer button[class*="icon-only"],
+.main-yourLibraryX-header button[class*="icon-only"] {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  background: var(--my-fill) !important;
+}
+.main-yourLibraryX-header button[class*="icon-only"] { width: 35px !important; height: 35px !important; } /* same as Create */
+.Root__right-sidebar [data-testid="PanelHeader_CloseButton"] button:hover,
+.main-nowPlayingView-headerContainer button[class*="icon-only"]:hover,
+.main-yourLibraryX-header button[class*="icon-only"]:hover,
+.main-yourLibraryX-header [aria-label="Create"]:hover { background: var(--my-fill-hover) !important; }
+.custom-navlinks-scrollable_container button { width: 42px !important; height: 42px !important; }
+
+/* ---------- Motion ---------- */
+
+:root { --my-spring: cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Pressed state answers on pointer down and springs back on release. */
+button,
+[role="button"],
+[class*="legacy-chip__inner"] {
+  transition: scale 0.32s var(--my-spring), background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.2s ease !important;
+}
+button:active:not(:disabled) { scale: 0.93; transition-duration: 0.08s !important; }
+.main-yourLibraryX-libraryRootlist button:active,
+[role="row"] [role="button"]:active { scale: 1; }
+
+/* Menus grow out of whatever opened them. theme.js plays the way back. */
+@keyframes my-menu-in {
+  from { opacity: 0; scale: 0.9; -webkit-backdrop-filter: blur(4px) saturate(1); backdrop-filter: blur(4px) saturate(1); }
+}
+.main-contextMenu-menu,
+div[class^="e-"][class*="-menu "].encore-layout-themes {
+  transform-origin: top left;
+  animation: my-menu-in 0.3s var(--my-spring);
+}
+[data-placement="bottom-end"] :is(.main-contextMenu-menu, [class*="-menu "]),
+[data-placement^="left"] :is(.main-contextMenu-menu, [class*="-menu "]) { transform-origin: top right; }
+[data-placement^="top"] :is(.main-contextMenu-menu, [class*="-menu "]) { transform-origin: bottom left; }
+[data-placement="top-end"] :is(.main-contextMenu-menu, [class*="-menu "]) { transform-origin: bottom right; }
+#my-leaving { position: fixed; z-index: 9999; pointer-events: none; }
+#my-leaving * { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes my-menu-in { from { opacity: 0; } }
+  button:active:not(:disabled) { scale: 1; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --my-glass: rgba(28, 28, 30, 0.88); --my-glass-player: rgba(20, 20, 22, 0.92); }
+}
+
+/* Keep the dropdown's scrollbar inside its round corners. */
+.main-globalNav-searchInputWrapper .os-scrollbar-vertical { inset-block: 20px !important; inset-inline-end: 3px !important; }
+
+/* ---------- Browse tiles and settings ---------- */
+
+
+.Root__main-view a[href^="/genre/"] > div,
+.Root__main-view a[href^="/genre/"] { border-radius: 18px !important; }
+
+/* ---------- Marketplace ---------- */
+
+.marketplace-tabBar-headerItemLink {
+  padding: 7px 16px !important;
+  border-radius: 999px !important;
+  background: var(--my-fill) !important;
+  color: var(--spice-text) !important;
+  font-weight: 600;
+}
+.marketplace-tabBar-headerItemLink:hover { background: var(--my-fill-hover) !important; }
+.marketplace-tabBar-headerItemLink.marketplace-tabBar-active { background: #fff !important; color: #000 !important; }
+
+/* No bar behind them: each control is its own piece of glass. */
+.marketplace-header {
+  height: 60px !important;
+  margin-bottom: 4px;
+  padding: 0 !important;
+  align-items: center !important;
+  background: none !important;
+  pointer-events: none;
+}
+.marketplace-header > * { align-items: center !important; pointer-events: auto; }
+.marketplace-header__label { display: none !important; }
+.marketplace-header :is(.marketplace-sortBox, .searchbar--bar__wrapper) { margin: 0 !important; }
+.marketplace-header__right { gap: 8px; }
+.marketplace-header .searchbar--bar__wrapper { height: 40px; }
+.marketplace-header .Dropdown-control,
+.marketplace-header .searchbar-bar,
+.marketplace-header .marketplace-header-icon-button {
+  box-sizing: border-box;
+  height: 40px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: rgba(70, 70, 74, 0.42) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #fff !important;
+  font: 500 14px/1.2 var(--my-font) !important;
+  transition: background-color 0.2s ease;
+}
+.marketplace-header :is(.Dropdown-control, .searchbar-bar, .marketplace-header-icon-button):hover { background: rgba(96, 96, 100, 0.5) !important; }
+.marketplace-header .searchbar-bar { width: 220px; padding: 0 16px !important; }
+.marketplace-header .searchbar-bar::placeholder { color: rgba(255, 255, 255, 0.55); }
+.marketplace-header .Dropdown-control { display: flex; align-items: center; padding: 0 36px 0 16px !important; cursor: pointer; }
+.marketplace-header .Dropdown-arrow { top: 50% !important; right: 15px !important; translate: 0 -50%; }
+.marketplace-header .marketplace-header-icon-button { display: grid !important; place-items: center; width: 40px !important; padding: 0 !important; }
+.marketplace-header .Dropdown-menu {
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: #2c2c2e !important;
+  overflow: hidden auto;
+}
+.main-card-card[class*="marketplace-card"] {
+  border-radius: 20px !important;
+  background: var(--my-fill) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  transition: background-color 0.2s ease;
+}
+.main-card-card[class*="marketplace-card"]:hover { background: var(--my-fill-hover) !important; }
+.main-card-card[class*="marketplace-card"] :is(p, span, div, a) { font-family: var(--my-font) !important; }
+.marketplace-content { padding-top: 10px; }
+
+/* ---------- Right panel, folded away: a slim glass strip with just its arrow ---------- */
+
+.Root__right-sidebar-peek:not(.Root__right-sidebar-expanded) { margin-inline-end: 0 !important; overflow: hidden; }
+.Root__right-sidebar-peek:not(.Root__right-sidebar-expanded) .Root__right-sidebar-overlayWrapper { width: 100%; transform: none !important; }
+.Root__right-sidebar-peek:not(.Root__right-sidebar-expanded) .Root__right-sidebar-overlayWrapper > :not(:last-child) { visibility: hidden !important; }
+.Root__right-sidebar-peek:not(.Root__right-sidebar-expanded) .Root__right-sidebar-overlayWrapper > :last-child {
+  opacity: 1 !important;
+  border-radius: inherit;
+  transition: background-color 0.2s ease;
+}
+.Root__right-sidebar-peek:not(.Root__right-sidebar-expanded):hover .Root__right-sidebar-overlayWrapper > :last-child { background: var(--my-fill); }
+.Root__right-sidebar-peek:not(.Root__right-sidebar-expanded) .Root__right-sidebar-overlayWrapper > :last-child * { transform: none !important; }
+
+/* ---------- Playing on another device: its name sits in the device button ---------- */
+
+.my-remote .main-nowPlayingBar-container > .encore-bright-accent-set { display: none !important; }
+[data-my-device] {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  height: 30px;
+  margin-inline: 4px;
+  padding: 0 12px 0 9px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  color: var(--my-accent) !important;
+  animation: my-device-in 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+span:has(> [data-my-device]) { flex: none; }
+[data-my-device]:hover { background: rgba(255, 255, 255, 0.22) !important; }
+[data-my-device] :is(span, svg) { color: inherit !important; }
+[data-my-device]::after {
+  content: attr(data-my-device) !important;
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  flex: none;
+  max-width: 104px;
+  overflow: hidden;
+  border-radius: 0 !important;
+  background: none !important;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: none !important;
+}
+@keyframes my-device-in { from { opacity: 0; scale: 0.86; } }
+
+/* ---------- Full-window view (lyrics, artwork, canvas) ---------- */
+
+.Root__top-container > :has(> .over-cinema-scroll) {
+  --background-base: transparent;
+  position: absolute !important;
+  inset: 0;
+  grid-area: auto !important;
+  margin: 0 !important;
+  outline: none !important;
+  border-radius: 0 !important;
+}
+/* With the queue or another panel open, both share the window. */
+:is([data-right-sidebar-open-duringenter], [data-right-sidebar-open-postenter]) .Root__top-container > :has(> .over-cinema-scroll) { inset-inline-end: 322px; }
+:is([data-right-sidebar-open-duringenter], [data-right-sidebar-open-postenter]) { --my-art: min(26vw, 50vh); --my-art-left: 4vw; }
+.Root__top-container > :has(> .over-cinema-scroll) > *::before,
+.Root__top-container > :has(> .over-cinema-scroll) > .main-actionBar-ActionBarContainer { background: none !important; }
+[style*="--cinema-mode-bg-color-from"] {
+  --cinema-mode-bg-color-from: transparent !important;
+  --cinema-mode-bg-color-to: transparent !important;
+  --background-base: transparent !important;
+  --background-elevated-base: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* The rest of the window steps aside. */
+.my-cinema :is(.main-globalNav-historyButtons, .main-globalNav-searchSection, .main-actionButtons, .custom-navlinks-scrollable_container, .main-globalNav-contentRight [data-testid="user-widget-link"], .Root__nav-bar),
+.my-cinema:not([data-right-sidebar-open-duringenter], [data-right-sidebar-open-postenter]) .Root__right-sidebar {
+  visibility: hidden !important;
+}
+.my-cinema .Root__now-playing-bar {
+  grid-column: left-sidebar / right-sidebar !important;
+  justify-self: center;
+  width: min(1180px, 100%);
+}
+.Root__now-playing-bar::before,
+.Root__now-playing-bar::after { transition: opacity 0.35s ease; }
+.my-cinema.my-idle .Root__now-playing-bar::before,
+.my-cinema.my-idle .Root__now-playing-bar::after { opacity: 0; }
+
+#my-backdrop > div { transition: opacity 1.2s ease, filter 0.8s ease; }
+.my-cinema #my-backdrop { --my-backdrop-brightness: 0.74; }
+
+/* ---------- Lyrics, Apple Music style ---------- */
+
+[data-my-lyrics] {
+  /* Nearly identical whites: theme.js reads them back to see which line is being sung. */
+  --lyrics-color-active: #fffffe !important;
+  --lyrics-color-inactive: #fffffd !important;
+  --lyrics-color-passed: #fffffd !important;
+  --lyrics-color-messaging: rgba(255, 255, 255, 0.6) !important;
+  --lyrics-color-background: transparent !important;
+}
+[data-my-lyrics] > :first-child,
+[data-my-wrap]::after { background: none !important; }
+
+.my-lyrics .main-actionBar-ActionBarContainer:has([data-my-lyrics]) {
+  -webkit-mask-image: linear-gradient(transparent 2%, #000 20%, #000 66%, transparent 90%);
+  mask-image: linear-gradient(transparent 2%, #000 20%, #000 66%, transparent 90%);
+}
+
+.my-lyrics [data-my-wrap] {
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 5vw 0 calc(var(--my-art-left) + var(--my-art) + 6vw) !important;
+  padding: 0 0 46vh !important;
+}
+
+[data-my-line] {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 0.62em !important;
+  font-size: clamp(26px, 3vw, 54px) !important;
+  font-weight: 800 !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.022em !important;
+  text-decoration: none !important;
+  text-wrap: balance;
+  opacity: 0.6 !important;
+  scale: 0.96;
+  transform-origin: 0 50%;
+  transition: opacity 0.45s ease, filter 0.45s ease, scale 0.6s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+[data-my-line] * { text-decoration: none !important; }
+[data-my-line="0"] { opacity: 1 !important; scale: 1; filter: none; }
+[data-my-line="1"] { opacity: 0.42 !important; filter: blur(1px); }
+[data-my-line="2"] { opacity: 0.36 !important; filter: blur(1.8px); }
+[data-my-line="3"] { opacity: 0.3 !important; filter: blur(2.6px); }
+[data-my-line="4"] { opacity: 0.24 !important; filter: blur(3.4px); }
+[data-my-line="5"] { opacity: 0.2 !important; filter: blur(4.2px); }
+/* Scrolling by hand, or lyrics without timing: everything readable. */
+.my-browsing [data-my-line]:not([data-my-line="0"]) { opacity: 0.5 !important; filter: none; }
+[data-my-line="plain"] { opacity: 0.92 !important; scale: 1; }
+[data-my-line]:not([data-my-line="plain"]):hover { opacity: 0.85 !important; filter: none; }
+[data-my-line="0"]:hover { opacity: 1 !important; }
+[data-my-line]:active { scale: 0.94; }
+
+/* An instrumental break: three breathing dots. */
+[data-my-gap] > * { visibility: hidden; }
+[data-my-gap] { position: relative; min-width: 2.4em; }
+[data-my-gap]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1.7em;
+  background: radial-gradient(circle at center, #fff 0.19em, transparent 0.21em) 0 50% / 33.3% 100%;
+}
+[data-my-gap]:not([data-my-line="0"]) { opacity: 0 !important; }
+[data-my-gap][data-my-line="0"]::before { animation: my-breathe 1.8s ease-in-out infinite alternate; }
+@keyframes my-breathe { from { scale: 0.82; opacity: 0.55; } to { scale: 1; opacity: 1; } }
+
+/* Artwork, title and artist beside the lyrics. */
+:root {
+  --my-art: min(33vw, 56vh);
+  --my-art-left: max(5vw, calc((44vw - var(--my-art)) / 2));
+}
+#my-now {
+  position: absolute !important;
+  left: var(--my-art-left);
+  top: calc(50% - 46px);
+  width: var(--my-art);
+  z-index: 2 !important;
+  translate: 0 -50%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s ease, visibility 0s 0.4s;
+}
+.my-lyrics #my-now { opacity: 1; visibility: visible; transition: opacity 0.5s ease 0.08s; }
+#my-now img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 14px;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.42), 0 4px 14px rgba(0, 0, 0, 0.22);
+  scale: 0.86;
+  transform-origin: 50% 100%;
+  transition: scale 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#my-now img:not([src]) { visibility: hidden; }
+.my-playing #my-now img { scale: 1; }
+/* Paused, the cover shrinks and its title follows the edge. */
+#my-now :is(b, span) { translate: calc(var(--my-art) * 0.07) 0; max-width: 86%; transition: translate 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.my-playing #my-now :is(b, span) { translate: 0 0; max-width: 100%; }
+#my-now :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#my-now b { margin-top: 24px; color: #fff; font-size: clamp(17px, 1.55vw, 26px); font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; }
+#my-now span { margin-top: 3px; color: rgba(255, 255, 255, 0.66); font-size: clamp(15px, 1.3vw, 22px); line-height: 1.3; letter-spacing: -0.01em; }
+
+@media (max-width: 900px) {
+  #my-now { display: none; }
+  .my-lyrics [data-my-wrap] { margin-inline: 7vw !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-my-line], #my-now img { scale: 1 !important; transition: opacity 0.2s ease !important; }
+  [data-my-gap]::before { animation: none !important; }
+}
+
+/* ---------- Player controls: white glyphs on clear glass, nothing else ---------- */
+
+.main-nowPlayingBar-container .main-trackInfo-name { font-weight: 600; letter-spacing: -0.01em; }
+
+.player-controls__buttons { gap: 14px !important; }
+:is(.main-nowPlayingBar-center, .main-nowPlayingBar-right) button:not([data-testid="control-button-playpause"], [data-my-device]) {
+  color: rgba(255, 255, 255, 0.72) !important;
+  border-radius: 999px !important;
+  transition: background-color 0.2s ease, color 0.2s ease, scale 0.2s ease;
+}
+:is(.main-nowPlayingBar-center, .main-nowPlayingBar-right) button:not([data-testid="control-button-playpause"], [data-my-device]):hover:not(:disabled) { color: #fff !important; }
+:is(.main-nowPlayingBar-center, .main-nowPlayingBar-right) button:disabled { opacity: 0.4; }
+:is(.main-nowPlayingBar-center, .main-nowPlayingBar-right) button :is(span, svg) { color: inherit !important; }
+
+/* On: a soft glass disc instead of a coloured icon with a dot. */
+:is(.main-nowPlayingBar-center, .main-nowPlayingBar-right) button:is([aria-checked="true"], [aria-checked="mixed"], [aria-pressed="true"], [data-active="true"]):not([data-testid="control-button-playpause"], [data-my-device]) {
+  color: #fff !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+:is(.main-nowPlayingBar-center, .main-nowPlayingBar-right) button:not([data-my-device])::after,
+:is(.main-nowPlayingBar-center, .main-nowPlayingBar-right) button::before { display: none !important; }
+
+/* Play, previous and next: large plain glyphs. */
+[data-testid="control-button-playpause"] > span { background: none !important; color: #fff !important; box-shadow: none !important; }
+[data-testid="control-button-playpause"] svg { width: 28px !important; height: 28px !important; color: #fff !important; fill: #fff !important; }
+[data-testid="control-button-playpause"] span { overflow: visible; }
+[data-testid="control-button-playpause"] [class*="icon-wrapper"] { width: 28px !important; height: 28px !important; }
+:is([data-testid="control-button-skip-back"], [data-testid="control-button-skip-forward"]) :is(svg, [class*="icon-wrapper"]) { width: 20px !important; height: 20px !important; }
+:is([data-testid="control-button-skip-back"], [data-testid="control-button-skip-forward"]) { color: #fff !important; }
+[data-testid="control-button-playpause"]:active { scale: 0.88; }
+
+/* Progress and volume: a slim line that thickens under the pointer. */
+.Root__now-playing-bar [data-testid="progress-bar-background"],
+.Root__now-playing-bar [data-testid="progress-bar-background"] > div:first-child { border-radius: 99px !important; }
+.Root__now-playing-bar [data-testid="progress-bar-background"] { transition: scale 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) [data-testid="progress-bar-background"] { scale: 1 1.75; }
+.Root__now-playing-bar [data-testid="progress-bar-handle"] { opacity: 0 !important; }
+.Root__now-playing-bar .playback-progressbar [data-testid="progress-bar-background"] > div:first-child { background-color: rgba(255, 255, 255, 0.24) !important; }
+.playback-bar > [data-encore-id="text"] { color: rgba(255, 255, 255, 0.55) !important; font-variant-numeric: tabular-nums; }
+
+/* "Sync": back to the line being sung. A glass capsule, clear of the player. */
+.over-cinema-scroll > div { inset-block: auto 112px !important; z-index: 5; }
+.my-lyrics .over-cinema-scroll > div {
+  inset-inline: auto 5vw !important;
+  transform: none !important;
+}
+.over-cinema-scroll > div button > span {
+  min-height: 40px !important;
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #fff !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 8px 24px rgba(0, 0, 0, 0.2);
+  transition: background-color 0.2s ease;
+}
+.over-cinema-scroll > div button:hover > span { background: rgba(255, 255, 255, 0.28) !important; }
+.over-cinema-scroll > div button :is(span, svg) { color: #fff !important; }
+
+/* ---------- Neutral leftovers: switches, tinted chips, notices ---------- */
+
+.Root__main-view input[type="checkbox"]:checked + span > span { background: #1c1c1e !important; }
+.Root__main-view [class*="button-primary__inner"].encore-inverted-light-set { background: #fff !important; color: #000 !important; }
+.Root__main-view .encore-announcement-set {
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Marketplace lives in the profile menu (theme.js adds it there). */
+.my-market .custom-navlink[aria-label="Marketplace"] { display: none !important; }
+
+/* ---------- Full-window view: its buttons in one glass capsule ---------- */
+
+/* macOS moves the window by its top 60px and would swallow clicks there. */
+.Root__top-container > :has(> .over-cinema-scroll) > :first-child :is(button, a, [role="button"]) { -webkit-app-region: no-drag; }
+.Root__top-container > :has(> .over-cinema-scroll) > :first-child > :last-child {
+  -webkit-app-region: no-drag;
+  align-items: center;
+  gap: 2px !important;
+  height: 42px !important;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(70, 70, 74, 0.34);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.Root__top-container > :has(> .over-cinema-scroll) > :first-child > :last-child > * { gap: 2px !important; align-items: center; }
+.Root__top-container > :has(> .over-cinema-scroll) > :first-child button { border-radius: 999px !important; transition: background-color 0.2s ease; }
+.Root__top-container > :has(> .over-cinema-scroll) > :first-child button:hover { background: rgba(255, 255, 255, 0.12) !important; }
+.Root__top-container > :has(> .over-cinema-scroll) > :first-child button:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-active="true"]) { background: rgba(255, 255, 255, 0.2) !important; }
+.Root__top-container > :has(> .over-cinema-scroll) > :first-child button::before,
+.Root__top-container > :has(> .over-cinema-scroll) > :first-child button::after { display: none !important; }
+
+/* ---------- Settings: one glass card per section, like iOS ---------- */
+
+[data-testid="settings-page"] { gap: 30px !important; }
+[data-testid="settings-page"] > div:has(> hr) { gap: 0 !important; }
+[data-testid="settings-page"] > div > hr { display: none !important; }
+[data-testid="settings-page"] > div > :is(h2, div:has(> h2)) { margin: 0 0 10px 18px !important; }
+[data-testid="settings-page"] > div:has(> hr) > div:not(:has(> h2)) {
+  position: relative;
+  margin: 0 !important;
+  padding: 13px 18px !important;
+  background: var(--my-fill) !important;
+  border-radius: 0 !important;
+}
+[data-testid="settings-page"] > div:has(> hr) > :is(h2, div:has(> h2)) + div { border-start-start-radius: 20px !important; border-start-end-radius: 20px !important; }
+[data-testid="settings-page"] > div:has(> hr) > div:not(:has(> h2)):not(:has(~ div)) { border-end-start-radius: 20px !important; border-end-end-radius: 20px !important; }
+[data-testid="settings-page"] > div:has(> hr) > div:not(:has(> h2)) + div::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 18px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.09);
+}
+[data-testid="settings-page"] select { border-radius: 999px !important; padding-inline-start: 16px !important; }
+[data-testid="settings-page"] [id^="react-aria"] label,
+[data-testid="settings-page"] [id^="react-aria"] label > div { background: transparent !important; }
+[data-testid="settings-page"] > div > div > div[class]:only-child { background: transparent !important; }
+[data-testid="settings-page"] canvas { filter: grayscale(1) brightness(1.7); } /* equalizer: white, not green */
